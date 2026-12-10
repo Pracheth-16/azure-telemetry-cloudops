@@ -1,0 +1,74 @@
+PRACHETH KASHYAP
+Cloud Operations | Python Automation | Infrastructure-as-Code | Bengaluru, India
+pracheth16kashyap@gmail.com | +91 96060 47090 | linkedin.com/in/pracheth-kashyap | github.com/Pracheth-16
+
+
+PROFESSIONAL SUMMARY
+--------------------
+Final-year Information Science Engineering student (CGPA 9.03/10) focused on cloud operations and
+automation. Built a Python IoT operations toolkit that detects outages, resource exhaustion and
+overheating across a 100-device fleet, with Terraform for Azure, GitHub Actions CI and an approval-
+gated AI incident assistant. Deployed and troubleshot a live web platform on Cloudflare Workers.
+
+TECHNICAL SKILLS
+----------------
+Cloud & IaC: Microsoft Azure, Terraform (azurerm, variables, outputs, dev/prod environments),
+Cloudflare Workers, Docker
+Scripting & Languages: Python (automation, CLI tools, logging, exception handling), SQL, TypeScript,
+Java
+CI/CD & Tooling: GitHub Actions, Git, pytest, Ruff, mypy, Linux command line
+Operations: Incident detection, severity triage, structured incident reports, retries, audit
+logging, approval-gated runbooks
+AI for Operations: LLM integration (Ollama, xAI Grok), MCP servers, RAG, prompt-injection hardening
+Currently learning: Azure Monitor alert rules, KQL, PowerShell (Az module), AZ-900
+
+PROJECTS
+--------
+Azure Telemetry CloudOps - IoT Incident Response (https://github.com/Pracheth-16/azure-telemetry-cloudops)
+Python, Terraform, Microsoft Azure, GitHub Actions, Ollama, pytest
+- Built a Python telemetry simulator for 100 IoT devices across 4 sites, generating CPU, memory,
+  temperature and network metrics with injectable faults (offline, CPU spike, memory leak,
+  overheating, packet loss) to JSONL.
+- Developed rule-based incident detection with sustained-breach windows and four severity levels
+  that writes structured JSON incident reports, and collapses a 25-device site outage into one
+  critical incident instead of 25 alerts.
+- Implemented a read-only AI incident assistant on a local Ollama model with a rule-based fallback;
+  suggested recovery actions are filtered against an allow-list and run only after human approval,
+  as dry-runs by default, with an audit log.
+- Wrote Terraform (azurerm 4.x) with validated variables, outputs and dev/prod environments for an
+  Azure resource group and an optional cost-capped Log Analytics workspace; CI runs lint, 54 tests
+  and terraform validate.
+
+GroundedIQ - Grounded RAG Knowledge Base with MCP (https://github.com/Pracheth-16/GroundedIQ)
+Python, FastAPI, PostgreSQL, pgvector, Docker Compose, GitHub Actions, Ollama, xAI Grok
+- Built a FastAPI + PostgreSQL/pgvector service that gives citation-validated answers from a local
+  (Ollama) or hosted (xAI Grok) model and exposes read-only tools to AI assistants through MCP.
+- Engineered a background indexing worker with leases, automatic retries and versioned publishing,
+  so a failed or crashed re-index never replaces the last known-good index; added SSRF-safe GitHub
+  repository ingestion.
+- Added request IDs, secret-redacting logs, Docker Compose and GitHub Actions CI; 333 backend and 22
+  UI tests.
+
+
+EXPERIENCE
+----------
+Freelance Software Developer - Mysore Ruchi (e-commerce platform) | [MMM YYYY] – [MMM YYYY]
+TypeScript, Next.js, PostgreSQL (Neon), Cloudflare Workers, Razorpay | Live: https://mysore-ruchi.kaashyap.workers.dev/
+- Diagnosed a failing Cloudflare Workers deployment (a binding pointed at a non-existent Worker
+  name) and made builds reproducible by committing the Wrangler and OpenNext configuration.
+- Cut auth-route CPU from about 120–138 ms to a median of 7–13 ms per request (local Workers
+  runtime) by moving password hashing into PostgreSQL and adding a static fast path.
+- Built the PostgreSQL order backend with Razorpay HMAC-verified webhooks and row-locked
+  transactions that prevent overselling, covered by 244 unit and integration tests against a real
+  database.
+
+EDUCATION
+---------
+BMS Institute of Technology & Management, Bengaluru - B.E., Information Science Engineering | CGPA 9.03/10 | 2023 – 2027
+
+ACHIEVEMENTS & TECHNICAL COMPETITIONS
+-------------------------------------
+- Secured Runner-Up Position in a competitive hackathon, demonstrating technical problem-solving,
+  rapid prototyping, and innovation.
+- Solved 500+ LeetCode problems (contest rating ~1600).
+Certifications: Google Cloud Computing Foundations Certificate; SAP Certified – SAP Business Data Cloud

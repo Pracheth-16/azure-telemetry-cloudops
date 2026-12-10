@@ -1,0 +1,12 @@
+# Remote state in Azure Storage (shared, locked with a blob lease).
+# The storage account must exist first; create it once with the Azure CLI.
+# Rename this file to backend.tf and run: terraform init -migrate-state
+terraform {
+  backend "azurerm" {
+    resource_group_name  = "rg-tfstate"
+    storage_account_name = "sttfstate<unique-suffix>"
+    container_name       = "tfstate"
+    key                  = "telemetry-dev.tfstate"
+    use_azuread_auth     = true
+  }
+}

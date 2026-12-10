@@ -1,0 +1,85 @@
+%-------------------------------------------------------------------------
+% Pracheth Kashyap - Cloud Operations resume (Crestron, Associate Software Engineer)
+% Compile with pdfLaTeX (Overleaf: Menu > Compiler > pdfLaTeX).
+%-------------------------------------------------------------------------
+\documentclass[letterpaper,10pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[letterpaper,top=0.4in,bottom=0.4in,left=0.5in,right=0.5in]{geometry}
+\usepackage{titlesec}
+\usepackage[usenames,dvipsnames]{color}
+\usepackage{enumitem}
+\usepackage[hidelinks]{hyperref}
+\usepackage{tabularx}
+\input{glyphtounicode}
+\pdfgentounicode=1
+\hypersetup{pdftitle={Pracheth Kashyap - Cloud Operations Resume}, pdfauthor={Pracheth Kashyap},
+  colorlinks=true, urlcolor=MidnightBlue}
+\pagestyle{empty}
+\raggedright
+\setlength{\parindent}{0pt}
+\setlength{\tabcolsep}{0in}
+\titleformat{\section}{\raggedright\normalsize\bfseries}{}{0em}{\MakeUppercase}[\color{black}\titlerule]
+\titlespacing*{\section}{0pt}{5pt}{3pt}
+\setlist[itemize]{leftmargin=0.15in, label=\textbullet, itemsep=0pt, parsep=1pt, topsep=1pt}
+\newcommand{\entry}[2]{\begin{tabularx}{\textwidth}{@{}X@{\hspace{1em}}r@{}} #1 & #2 \\ \end{tabularx}\vspace{-2pt}}
+\newcommand{\stack}[1]{\textit{\small #1}\par\vspace{-1pt}}
+\begin{document}
+\begin{center}
+  {\Huge\bfseries Pracheth Kashyap}\\[2pt]
+  {\large Cloud Operations \textbar{} Python Automation \textbar{} Infrastructure-as-Code \textbar{} Bengaluru, India}\\[3pt]
+  \small \href{mailto:pracheth16kashyap@gmail.com}{pracheth16kashyap@gmail.com} \textbar{} +91 96060 47090 \textbar{} \href{https://linkedin.com/in/pracheth-kashyap-427b7b313/}{linkedin.com/in/pracheth-kashyap} \textbar{} \href{https://github.com/Pracheth-16}{github.com/Pracheth-16}
+\end{center}
+\vspace{-8pt}
+
+\section{Professional Summary}
+Final-year Information Science Engineering student (CGPA 9.03/10) focused on cloud operations and automation. Built a Python IoT operations toolkit that detects outages, resource exhaustion and overheating across a 100-device fleet, with Terraform for Azure, GitHub Actions CI and an approval-gated AI incident assistant. Deployed and troubleshot a live web platform on Cloudflare Workers.
+
+\section{Technical Skills}
+\textbf{Cloud \& IaC:} Microsoft Azure, Terraform (azurerm, variables, outputs, dev/prod environments), Cloudflare Workers, Docker\\
+\textbf{Scripting \& Languages:} Python (automation, CLI tools, logging, exception handling), SQL, TypeScript, Java\\
+\textbf{CI/CD \& Tooling:} GitHub Actions, Git, pytest, Ruff, mypy, Linux command line\\
+\textbf{Operations:} Incident detection, severity triage, structured incident reports, retries, audit logging, approval-gated runbooks\\
+\textbf{AI for Operations:} LLM integration (Ollama, xAI Grok), MCP servers, RAG, prompt-injection hardening\\
+\textbf{Currently learning:} Azure Monitor alert rules, KQL, PowerShell (Az module), AZ-900
+
+\section{Projects}
+\entry{\textbf{Azure Telemetry CloudOps --- IoT Incident Response}}{\href{https://github.com/Pracheth-16/azure-telemetry-cloudops}{github.com/Pracheth-16/azure-telemetry-cloudops}}
+\stack{Python, Terraform, Microsoft Azure, GitHub Actions, Ollama, pytest}
+\begin{itemize}
+  \item Built a Python telemetry simulator for 100 IoT devices across 4 sites, generating CPU, memory, temperature and network metrics with injectable faults (offline, CPU spike, memory leak, overheating, packet loss) to JSONL.
+  \item Developed rule-based incident detection with sustained-breach windows and four severity levels that writes structured JSON incident reports, and collapses a 25-device site outage into one critical incident instead of 25 alerts.
+  \item Implemented a read-only AI incident assistant on a local Ollama model with a rule-based fallback; suggested recovery actions are filtered against an allow-list and run only after human approval, as dry-runs by default, with an audit log.
+  \item Wrote Terraform (azurerm 4.x) with validated variables, outputs and dev/prod environments for an Azure resource group and an optional cost-capped Log Analytics workspace; CI runs lint, 54 tests and terraform validate.
+\end{itemize}
+\vspace{2pt}
+\entry{\textbf{GroundedIQ --- Grounded RAG Knowledge Base with MCP}}{\href{https://github.com/Pracheth-16/GroundedIQ}{github.com/Pracheth-16/GroundedIQ}}
+\stack{Python, FastAPI, PostgreSQL, pgvector, Docker Compose, GitHub Actions, Ollama, xAI Grok}
+\begin{itemize}
+  \item Built a FastAPI + PostgreSQL/pgvector service that gives citation-validated answers from a local (Ollama) or hosted (xAI Grok) model and exposes read-only tools to AI assistants through MCP.
+  \item Engineered a background indexing worker with leases, automatic retries and versioned publishing, so a failed or crashed re-index never replaces the last known-good index; added SSRF-safe GitHub repository ingestion.
+  \item Added request IDs, secret-redacting logs, Docker Compose and GitHub Actions CI; 333 backend and 22 UI tests.
+\end{itemize}
+
+\section{Experience}
+\entry{\textbf{Freelance Software Developer} --- Mysore Ruchi (e-commerce platform)}{\textbf{[MMM YYYY] -- [MMM YYYY]}}
+\stack{TypeScript, Next.js, PostgreSQL (Neon), Cloudflare Workers, Razorpay \textup{\textbar{} Live:} \textup{\href{https://mysore-ruchi.kaashyap.workers.dev/}{mysore-ruchi.kaashyap.workers.dev}}}
+\begin{itemize}
+  \item Diagnosed a failing Cloudflare Workers deployment (a binding pointed at a non-existent Worker name) and made builds reproducible by committing the Wrangler and OpenNext configuration.
+  \item Cut auth-route CPU from about 120--138 ms to a median of 7--13 ms per request (local Workers runtime) by moving password hashing into PostgreSQL and adding a static fast path.
+  \item Built the PostgreSQL order backend with Razorpay HMAC-verified webhooks and row-locked transactions that prevent overselling, covered by 244 unit and integration tests against a real database.
+\end{itemize}
+
+\section{Education}
+\entry{\textbf{BMS Institute of Technology \& Management, Bengaluru}}{\textbf{2023 -- 2027}}
+B.E., Information Science Engineering \textbar{} CGPA 9.03/10
+
+\section{Achievements \& Technical Competitions}
+\begin{itemize}
+  \item Secured Runner-Up Position in a competitive hackathon, demonstrating technical problem-solving, rapid prototyping, and innovation.
+  \item Solved 500+ LeetCode problems (contest rating $\sim$1600).
+\end{itemize}
+\textbf{Certifications:} Google Cloud Computing Foundations Certificate; SAP Certified -- SAP Business Data Cloud
+
+\end{document}
