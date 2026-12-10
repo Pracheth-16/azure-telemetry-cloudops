@@ -1,0 +1,15 @@
+// Per-site operational health summary for fleet-wide triage and site-outage visibility.
+DeviceTelemetry_CL
+| where TimeGenerated > ago(24h)
+| summarize arg_max(TimeGenerated, *) by device_id
+| summarize
+    devices_reporting = dcount(device_id),
+    healthy_devices = countif(status == "healthy"),
+    degraded_devices = countif(status == "degraded"),
+    critical_devices = countif(status == "critical"),
+    avg_cpu_percent = round(avg(cpu_percent), 1),
+    avg_memory_percent = round(avg(memory_percent), 1),
+    max_temperature_c = round(max(temperature_c), 1),
+    avg_packet_loss_percent = round(avg(packet_loss_percent), 2)
+    by site
+| order by critical_devices desc, degraded_devices desc, site asc

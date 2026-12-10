@@ -1,0 +1,13 @@
+// Sustained high CPU (>= 90%) or high memory (>= 90%) across 3+ readings.
+DeviceTelemetry_CL
+| where TimeGenerated > ago(24h)
+| where cpu_percent >= 90.0 or memory_percent >= 90.0
+| summarize
+    high_cpu_readings = countif(cpu_percent >= 90.0),
+    high_memory_readings = countif(memory_percent >= 90.0),
+    peak_cpu_percent = max(cpu_percent),
+    peak_memory_percent = max(memory_percent),
+    last_seen = max(TimeGenerated)
+    by device_id, site, device_type
+| where high_cpu_readings >= 3 or high_memory_readings >= 3
+| order by peak_cpu_percent desc, peak_memory_percent desc

@@ -37,6 +37,12 @@ jobs:
       - name: Smoke test the demo (mock AI provider, no network)
         run: cloudops demo --provider mock --data-dir /tmp/cloudops-demo --limit 2
 
+      - name: Smoke test Azure upload dry-run (no credentials, no network)
+        env:
+          AZURE_DCE_ENDPOINT: https://dce-ci-smoke.indiasouthcentral-1.ingest.monitor.azure.com
+          AZURE_DCR_IMMUTABLE_ID: dcr-00000000000000000000000000000000
+        run: cloudops upload --input /tmp/cloudops-demo/telemetry.jsonl --limit 10 --dry-run
+
   terraform:
     name: Terraform fmt and validate
     runs-on: ubuntu-latest

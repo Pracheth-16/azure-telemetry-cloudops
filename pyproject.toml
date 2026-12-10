@@ -8,7 +8,7 @@ version = "0.1.0"
 description = "Azure Telemetry CloudOps MVP: IoT telemetry simulator, incident detection and an approval-gated AI incident assistant."
 readme = "README.md"
 requires-python = ">=3.11"
-dependencies = ["requests>=2.31"]
+dependencies = ["requests>=2.31", "azure-identity>=1.17"]
 
 [project.optional-dependencies]
 dev = ["pytest>=8", "ruff>=0.6"]

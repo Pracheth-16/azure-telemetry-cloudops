@@ -83,3 +83,49 @@ def data_dir() -> Path:
     path = Path(os.environ.get("CLOUDOPS_DATA_DIR", "data"))
     path.mkdir(parents=True, exist_ok=True)
     return path
+
+
+@dataclass(frozen=True)
+class AzureIngestConfig:
+    """Configuration for Azure Monitor Logs Ingestion API (DCE + DCR)."""
+
+    dce_endpoint: str
+    dcr_immutable_id: str
+    stream_name: str = "Custom-DeviceTelemetry_CL"
+    batch_size: int = 500
+    timeout_seconds: int = 30
+
+    @classmethod
+    def from_env(cls, *, batch_size: int | None = None) -> AzureIngestConfig:
+        dce_endpoint = os.environ.get("AZURE_DCE_ENDPOINT", "").strip().rstrip("/")
+        dcr_immutable_id = os.environ.get("AZURE_DCR_IMMUTABLE_ID", "").strip()
+        if not dce_endpoint:
+            raise ConfigError(
+                "AZURE_DCE_ENDPOINT is required "
+                "(set from `terraform output logs_ingestion_endpoint`)"
+            )
+        if not dce_endpoint.startswith("https://"):
+            raise ConfigError(f"AZURE_DCE_ENDPOINT must start with https://, got {dce_endpoint!r}")
+        if not dcr_immutable_id:
+            raise ConfigError(
+                "AZURE_DCR_IMMUTABLE_ID is required "
+                "(set from `terraform output data_collection_rule_immutable_id`)"
+            )
+        stream_name = (
+            os.environ.get("AZURE_DCR_STREAM_NAME", "Custom-DeviceTelemetry_CL").strip()
+            or "Custom-DeviceTelemetry_CL"
+        )
+        resolved_batch = (
+            batch_size
+            if batch_size is not None
+            else _env_int("AZURE_INGEST_BATCH_SIZE", 500, 1, 5000)
+        )
+        if not 1 <= resolved_batch <= 5000:
+            raise ConfigError(f"batch_size must be between 1 and 5000, got {resolved_batch}")
+        return cls(
+            dce_endpoint=dce_endpoint,
+            dcr_immutable_id=dcr_immutable_id,
+            stream_name=stream_name,
+            batch_size=resolved_batch,
+            timeout_seconds=_env_int("AZURE_INGEST_TIMEOUT_SECONDS", 30, 1, 300),
+        )

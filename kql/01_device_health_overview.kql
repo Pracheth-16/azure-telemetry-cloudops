@@ -1,0 +1,16 @@
+// Latest health snapshot per device and fleet-wide status breakdown.
+DeviceTelemetry_CL
+| where TimeGenerated > ago(24h)
+| summarize arg_max(TimeGenerated, *) by device_id
+| project
+    TimeGenerated,
+    device_id,
+    site,
+    device_type,
+    status,
+    cpu_percent = round(cpu_percent, 1),
+    memory_percent = round(memory_percent, 1),
+    temperature_c = round(temperature_c, 1),
+    packet_loss_percent = round(packet_loss_percent, 2),
+    network_kbps = round(network_kbps, 1)
+| order by status asc, temperature_c desc, cpu_percent desc

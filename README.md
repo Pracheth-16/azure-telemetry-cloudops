@@ -1,8 +1,10 @@
 # Azure Telemetry CloudOps
 
-A cloud operations MVP for an IoT device fleet: a Python telemetry simulator, rule-based incident
-detection with severity levels, an approval-gated recovery workflow, a read-only AI incident
-assistant (local Ollama model, with a rule-based fallback), Terraform for Azure, and GitHub Actions CI.
+A cloud operations MVP for an IoT device fleet: a Python telemetry simulator, Azure Monitor Logs
+Ingestion API integration (DCE + DCR + custom `DeviceTelemetry_CL` table), KQL operational
+queries, rule-based incident detection with severity levels, an approval-gated recovery workflow,
+a read-only AI incident assistant (local Ollama model, with a rule-based fallback), Terraform for
+Azure, and GitHub Actions CI.
 
 > Status: MVP. Everything below marked **Verified** was run and tested. Items marked **Pending**
 > are written but not yet run in the stated environment. See [Project status](#project-status).
@@ -22,30 +24,37 @@ control of the fourth (recover).
 ```mermaid
 flowchart LR
     SIM["Device simulator<br/>100 devices, 5 fault types"] -->|JSONL telemetry| DET["Incident detector<br/>rules + severity"]
+    SIM -->|cloudops upload / --upload<br/>DefaultAzureCredential| DCE["Azure Monitor DCE<br/>Logs Ingestion API"]
+    DCE --> DCR["Data Collection Rule<br/>Custom-DeviceTelemetry_CL"]
+    DCR --> LAW[("Log Analytics<br/>DeviceTelemetry_CL")]
+    LAW -->|KQL queries| KQL["Health, offline, thermal,<br/>CPU/memory, network"]
     DET -->|incidents.json| AI["AI incident assistant<br/>read-only"]
     AI -->|root causes + suggested actions| ENG["On-call engineer"]
     ENG -->|approves| ACT["Recovery actions<br/>allow-list, dry-run default"]
     ACT --> AUD[("Audit log")]
     AI -.->|local HTTP| OLL["Ollama model"]
-    TF["Terraform"] -->|provisions| AZ["Azure resource group<br/>(+ optional Log Analytics)"]
+    TF["Terraform"] -->|provisions| AZ["Azure RG, Workspace,<br/>DCE, DCR, Table, RBAC"]
     GHA["GitHub Actions"] -->|tests, lint, fmt, validate| REPO["This repository"]
 ```
 
 | Component | File | What it does |
 |---|---|---|
 | Simulator | `src/cloudops/simulator.py` | Generates CPU, memory, temperature, network and packet-loss telemetry for a fleet across 4 sites, with injected faults. Seeded, so runs are reproducible. |
+| Azure Ingestion | `src/cloudops/azure_ingest.py` | Authenticates with `DefaultAzureCredential` and uploads gzip-compressed telemetry batches to the Azure Monitor Logs Ingestion API (DCE + DCR). |
 | Detector | `src/cloudops/detector.py` | Turns telemetry into incidents: offline devices, sustained high CPU/memory, overheating, network degradation. Groups mass outages into one critical incident. |
 | Reports | `src/cloudops/reporting.py` | Writes a structured JSON incident report and prints an on-call table. |
 | AI assistant | `src/cloudops/assistant.py` | Sends one incident at a time to a local Ollama model and returns probable root causes, investigation steps and recommended actions. |
 | Recovery actions | `src/cloudops/actions.py` | A fixed allow-list of recovery actions. Each needs explicit human approval, runs as a dry-run by default and is written to an audit log. |
-| CLI | `src/cloudops/cli.py` | `cloudops simulate / detect / analyse / remediate / actions / demo` |
-| Terraform | `terraform/` | Azure provider, a resource group, an optional Log Analytics workspace, variables, outputs, dev/prod variable files. |
-| CI | `.github/workflows/ci.yml` | Ruff lint, pytest on Python 3.11 and 3.12, a demo smoke test, `terraform fmt` and `terraform validate`. |
+| CLI | `src/cloudops/cli.py` | `cloudops simulate / upload / detect / analyse / remediate / actions / demo` |
+| KQL queries | `kql/*.kql` | Operational Log Analytics queries for fleet health, offline devices, overheating, CPU/memory pressure, network degradation and site summaries. |
+| Terraform | `terraform/` | Azure provider, resource group, optional Log Analytics workspace, `DeviceTelemetry_CL` custom table, DCE, DCR and `Monitoring Metrics Publisher` RBAC. |
+| CI | `.github/workflows/ci.yml` | Ruff lint, pytest on Python 3.11 and 3.12, demo + upload dry-run smoke tests, `terraform fmt` and `terraform validate`. |
 
 ## Technology stack
 
-Python 3.11+ (standard library plus `requests`), pytest, Ruff, Terraform with the `azurerm` 4.x
-provider, Microsoft Azure, GitHub Actions, Ollama for local LLM inference.
+Python 3.11+ (`requests`, `azure-identity`), pytest, Ruff, Terraform with the `azurerm` 4.x
+provider, Microsoft Azure (Log Analytics, Data Collection Endpoint, Data Collection Rule, KQL),
+GitHub Actions, Ollama for local LLM inference.
 
 ## Quick start
 
@@ -66,6 +75,9 @@ Generated files go to `data/` (git-ignored): `telemetry.jsonl`, `incidents.json`
 
 ```bash
 cloudops simulate --devices 100 --scenario incident     # or: normal, site-outage
+cloudops simulate --devices 100 --upload                # simulate and upload to Azure
+cloudops upload --input data/telemetry.jsonl --dry-run  # validate Azure payload locally
+cloudops upload --input data/telemetry.jsonl            # upload via Azure Logs Ingestion API
 cloudops detect                                         # report + table
 cloudops detect --fail-on-critical                      # exit code 2 if any critical incident
 cloudops analyse --provider auto --limit 5              # Ollama, else rule-based fallback
@@ -150,12 +162,15 @@ cloudops analyse --provider ollama --limit 3
 
 ## Terraform (Azure)
 
-What it creates: one resource group (free) and, only if `enable_log_analytics = true`, a Log
-Analytics workspace with a daily ingestion cap.
+What it creates: one resource group (free) and, when `enable_log_analytics = true`, a Log
+Analytics workspace with a daily ingestion cap, the `DeviceTelemetry_CL` custom table, a Data
+Collection Endpoint (`dce-telemetry-<env>`), a Data Collection Rule (`dcr-telemetry-<env>`), and a
+`Monitoring Metrics Publisher` RBAC assignment on the DCR for the ingestion principal.
 
-**Cost.** A resource group has no charge. Log Analytics bills per GB ingested; the first 5 GB per
-billing account per month and 31 days of retention are included in the price. The workspace is
-off by default and capped at 0.1 GB/day if you enable it. Check the
+**Cost.** A resource group, DCE, DCR, custom table definition and RBAC assignment have no
+standalone charge. Log Analytics bills per GB ingested; the first 5 GB per billing account per
+month and 31 days of retention are included in the price. The workspace is off by default in
+`prod.tfvars` and capped at 0.1 GB/day when enabled in `dev.tfvars`. Check the
 [Azure Monitor pricing page](https://azure.microsoft.com/pricing/details/monitor/) before enabling it.
 
 **Azure for Students regions.** Student subscriptions can only deploy to a few regions, and the
@@ -194,23 +209,67 @@ az group delete --name rg-telemetry-dev --yes
 environment, for example with workspaces: `terraform workspace new prod`, then plan with
 `-var-file=environments/prod.tfvars`.
 
+## Azure Log Analytics & KQL
+
+Telemetry is ingested into the custom `DeviceTelemetry_CL` table in `log-telemetry-dev` using
+Azure Monitor's Logs Ingestion API (`DefaultAzureCredential` → Data Collection Endpoint
+`dce-telemetry-dev` → Data Collection Rule `dcr-telemetry-dev` → `DeviceTelemetry_CL`).
+
+Configure the ingestion settings from Terraform outputs (never commit `.env`):
+
+```bash
+cd terraform
+export AZURE_DCE_ENDPOINT=$(terraform output -raw logs_ingestion_endpoint)
+export AZURE_DCR_IMMUTABLE_ID=$(terraform output -raw data_collection_rule_immutable_id)
+export AZURE_DCR_STREAM_NAME=$(terraform output -raw dcr_stream_name)
+export AZURE_WORKSPACE_ID=$(terraform output -raw log_analytics_workspace_customer_id)
+cd ..
+
+cloudops simulate --devices 100 --scenario incident --out data/telemetry.jsonl
+cloudops upload --input data/telemetry.jsonl
+```
+
+### Verified live ingestion & KQL queries
+
+All 6 operational queries in `kql/` were executed against `log-telemetry-dev` after uploading **979**
+readings from the 100-device `incident` scenario (**979** records verified in `DeviceTelemetry_CL`):
+
+| Query file | Purpose | Verified live result |
+|---|---|---|
+| `kql/01_device_health_overview.kql` | Latest per-device health snapshot across the fleet | 100 devices returned |
+| `kql/02_offline_devices.kql` | Devices silent > 180 s relative to latest heartbeat | 3 offline devices (`dev-0004`, `dev-0015`, `dev-0082`) |
+| `kql/03_overheating_devices.kql` | Sustained temperature ≥ 70 °C (critical ≥ 80 °C) | 2 critical devices (`dev-0070`, `dev-0087`) |
+| `kql/04_cpu_and_memory_issues.kql` | Sustained CPU ≥ 90% or memory ≥ 90% (3+ readings) | 6 devices (4 CPU spike, 2 memory leak) |
+| `kql/05_network_degradation.kql` | Sustained packet loss ≥ 5% (3+ readings) | 3 devices (`dev-0012`, `dev-0055`, `dev-0076`) |
+| `kql/06_site_summary.kql` | Per-site health, averages and critical/degraded counts | 4 sites (`PUN-OFFICE`, `CHN-LAB`, `BLR-HQ`, `HYD-DC`) |
+
+> **Tip for querying in Azure Portal / CLI:** In the Azure Portal **Logs** blade for
+> `log-telemetry-dev`, switch the query editor from **Simple mode** to **KQL mode**, set the time
+> range to **Last 24 hours**, and run any file from `kql/`. From the CLI, use the Log Analytics
+> REST API directly (`az rest --method post --url "https://api.loganalytics.io/v1/workspaces/$AZURE_WORKSPACE_ID/query" --resource "https://api.loganalytics.io" --body '{"query": "DeviceTelemetry_CL | count"}'`)
+> or install the CLI extension first with `az extension add --name log-analytics` before running
+> `az monitor log-analytics query`.
+
 ## Tests
 
 ```bash
-pytest -v              # 54 tests
+pytest -v              # 64 tests
 ruff check . && ruff format --check .
 ```
 
 The tests cover: simulator volume, ranges, reproducibility, fault injection and malformed input;
-every detection rule including thresholds, the sustained-breach window, recovery, severity
-ordering and mass-outage grouping; the allow-list, approval, dry-run and audit log; the assistant's
-action filtering, fallback, confidence handling and every Ollama error path (with HTTP mocked); and
-the CLI end to end.
+Azure Logs Ingestion API config validation, `DefaultAzureCredential` token handling, gzipped
+batch chunking, HTTP/RBAC error handling, `cloudops upload` and `cloudops simulate --upload`
+(with HTTP and credentials mocked); every detection rule including thresholds, the sustained-breach
+window, recovery, severity ordering and mass-outage grouping; the allow-list, approval, dry-run
+and audit log; the assistant's action filtering, fallback, confidence handling and every Ollama
+error path (with HTTP mocked); and the CLI end to end.
 
 ## Security decisions
 
 * No credentials in code or git: configuration comes from environment variables, `.env` and
-  Terraform state are git-ignored, and the Azure subscription ID is read from `ARM_SUBSCRIPTION_ID`.
+  Terraform state are git-ignored, `ARM_SUBSCRIPTION_ID` is read from the environment, and Azure
+  ingestion uses `DefaultAzureCredential` (`az login` locally, Managed Identity / OIDC in Azure).
 * CI has read-only repository permissions and never logs in to Azure.
 * The AI model cannot act: suggestions are filtered against an allow-list, and execution needs a
   human `yes`, defaults to dry-run and is audited.
@@ -220,14 +279,15 @@ the CLI end to end.
 
 | Item | Status |
 |---|---|
-| Simulator, detection, reports, CLI | **Verified**: 54 tests pass; demo run shown above |
+| Simulator, detection, reports, CLI | **Verified**: 64 tests pass; demo and incident runs verified |
 | Recovery approval flow and audit log | **Verified** by tests and a manual run |
 | Assistant with mock provider | **Verified** |
 | Assistant with a live Ollama model | **Pending**: HTTP calls tested with mocks; run `cloudops analyse --provider ollama` on a machine with Ollama |
-| Terraform syntax | **Verified** with an HCL parser |
-| `terraform fmt` / `validate` | **Pending** until the first GitHub Actions run |
-| `terraform plan` / `apply` against Azure | **Pending**: needs `az login` on your machine |
-| GitHub Actions run | **Pending** until pushed |
+| `terraform fmt` / `validate` | **Verified** locally (`Success! The configuration is valid.`) |
+| `terraform plan` / `apply` against Azure (`dev`) | **Verified**: `rg-telemetry-dev`, `log-telemetry-dev`, `DeviceTelemetry_CL`, `dce-telemetry-dev`, `dcr-telemetry-dev` and DCR RBAC deployed in `indiasouthcentral` |
+| Live Azure Logs Ingestion & 6 KQL queries | **Verified**: 979/979 simulated readings uploaded via `AzureCliCredential` and queried across all 6 KQL queries in `log-telemetry-dev` |
+| GitHub Actions CI | **Verified** on commit `c4e2078` (run `48545680646` passed); **Pending** push for the new Azure ingestion, KQL and Terraform updates |
+| Screenshots in `docs/screenshots/` | **Pending**: `docs/` is currently empty |
 
 ## Screenshots to capture
 
@@ -236,26 +296,24 @@ the CLI end to end.
 3. `cloudops analyse --provider ollama` output from a real model.
 4. A `cloudops remediate` approval prompt and the audit log entry.
 5. The green GitHub Actions run.
-6. `terraform plan` output and the resource group in the Azure portal.
+6. `terraform plan` output, deployed resources in `rg-telemetry-dev`, and a `DeviceTelemetry_CL` KQL result in the Azure portal.
 
 Save them in `docs/screenshots/` and link them here.
 
 ## Limitations
 
-* Telemetry is simulated and processed from files; there is no live ingestion endpoint yet.
-* Recovery actions are recorded, not sent to real devices.
+* Telemetry is simulated rather than coming from physical hardware sensors, though it is ingested live into Azure Log Analytics via DCE/DCR.
+* Recovery actions are recorded in the local audit log, not dispatched to real devices.
 * Detection rules are threshold-based; there is no anomaly detection or trend forecasting.
-* Azure resources are minimal (resource group, optional workspace); telemetry is not yet shipped to
-  Azure Monitor, so there are no KQL alert rules in Azure yet.
+* Azure Monitor scheduled query alert rules and action groups are not provisioned in Terraform yet (KQL queries are run on demand).
 
 ## Roadmap
 
-1. Ship telemetry to Log Analytics (Data Collection Rule + Logs Ingestion API) and add KQL queries.
-2. Create Azure Monitor alert rules and an action group with Terraform.
-3. Remote Terraform state in Azure Storage, and a scheduled drift-detection workflow.
-4. GitHub Actions OIDC login to Azure for `plan` on pull requests and gated `apply`.
-5. PowerShell (Az module) versions of the operational scripts.
-6. Give the assistant read-only tools (KQL queries, resource health) behind the same approval gate.
+1. Create Azure Monitor scheduled query alert rules and an action group with Terraform.
+2. Remote Terraform state in Azure Storage, and a scheduled drift-detection workflow.
+3. GitHub Actions OIDC login to Azure for `plan` on pull requests and gated `apply`.
+4. PowerShell (Az module) versions of the operational scripts.
+5. Give the assistant read-only tools (KQL queries, resource health) behind the same approval gate.
 
 ## Career materials
 

@@ -59,3 +59,15 @@ variable "log_daily_quota_gb" {
   type        = number
   default     = 0.1
 }
+
+variable "enable_ingestion_role_assignment" {
+  description = "Assign 'Monitoring Metrics Publisher' on the Data Collection Rule so the caller can post telemetry via the Logs Ingestion API."
+  type        = bool
+  default     = true
+}
+
+variable "ingestion_principal_object_id" {
+  description = "Optional Entra ID object ID to grant 'Monitoring Metrics Publisher' on the DCR. Leave null to use the current Terraform caller."
+  type        = string
+  default     = null
+}

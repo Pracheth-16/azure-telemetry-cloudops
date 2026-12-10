@@ -1,7 +1,8 @@
 """Command-line entry point: `cloudops <command>` or `python -m cloudops <command>`.
 
 Commands follow the on-call workflow:
-  simulate  -> generate fleet telemetry (JSONL)
+  simulate  -> generate fleet telemetry (JSONL), optionally upload to Azure
+  upload    -> upload generated JSONL telemetry to Azure Log Analytics
   detect    -> turn telemetry into an incident report (JSON + table)
   analyse   -> ask the AI assistant for root causes (read-only)
   remediate -> run an allow-listed action after human approval
@@ -18,7 +19,8 @@ from pathlib import Path
 
 from .actions import RECOVERY_ACTIONS, ActionNotAllowedError, console_approver, run_action
 from .assistant import IncidentAssistant, ProviderUnavailableError
-from .config import AIConfig, ConfigError, Thresholds, data_dir
+from .azure_ingest import AzureIngestError, AzureLogsIngestor
+from .config import AIConfig, AzureIngestConfig, ConfigError, Thresholds, data_dir
 from .detector import IncidentDetector
 from .logging_setup import configure_logging
 from .reporting import build_report, load_incidents, render_table, write_report
@@ -35,8 +37,43 @@ def cmd_simulate(args: argparse.Namespace) -> int:
         scenario=args.scenario,
         seed=args.seed,
     )
+    if getattr(args, "upload", False):
+        config = AzureIngestConfig.from_env()
+        readings = list(simulator.generate())
+        count = write_jsonl(readings, args.out)
+        print(f"Generated {count} readings from {args.devices} devices -> {args.out}")
+        result = AzureLogsIngestor(config).ingest(readings)
+        print(
+            f"Uploaded {result.records_sent} readings in {result.batches_sent} batch(es) "
+            f"({result.bytes_compressed} bytes gzipped) -> {config.stream_name}"
+        )
+        return 0
+
     count = write_jsonl(simulator.generate(), args.out)
     print(f"Generated {count} readings from {args.devices} devices -> {args.out}")
+    return 0
+
+
+def cmd_upload(args: argparse.Namespace) -> int:
+    config = AzureIngestConfig.from_env(batch_size=args.batch_size)
+    readings, rejected = read_jsonl(args.input)
+    if args.limit is not None:
+        if args.limit < 1:
+            raise ValueError("--limit must be >= 1")
+        readings = readings[: args.limit]
+    result = AzureLogsIngestor(config).ingest(readings, dry_run=args.dry_run)
+    if args.dry_run:
+        print(
+            f"Dry run: validated {result.records_total} readings "
+            f"({result.bytes_compressed} bytes gzipped) for {config.stream_name} "
+            f"[rejected lines: {rejected}]"
+        )
+    else:
+        print(
+            f"Uploaded {result.records_sent} readings in {result.batches_sent} batch(es) "
+            f"({result.bytes_compressed} bytes gzipped) -> {config.stream_name} "
+            f"[rejected lines: {rejected}]"
+        )
     return 0
 
 
@@ -152,7 +189,25 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--scenario", choices=SCENARIOS, default="incident")
     p.add_argument("--seed", type=int, default=42)
     p.add_argument("--out", type=Path, default=default_dir / "telemetry.jsonl")
+    p.add_argument(
+        "--upload",
+        action="store_true",
+        help="also upload generated telemetry to Azure Log Analytics",
+    )
     p.set_defaults(func=cmd_simulate)
+
+    p = sub.add_parser(
+        "upload", aliases=["ingest"], help="upload telemetry JSONL to Azure Log Analytics"
+    )
+    p.add_argument("--input", type=Path, default=default_dir / "telemetry.jsonl")
+    p.add_argument("--limit", type=int, help="upload at most N readings")
+    p.add_argument("--batch-size", type=int, help="records per Ingestion API batch (1-5000)")
+    p.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="validate configuration and payload without calling Azure",
+    )
+    p.set_defaults(func=cmd_upload)
 
     p = sub.add_parser("detect", help="detect incidents in telemetry")
     p.add_argument("--input", type=Path, default=default_dir / "telemetry.jsonl")
@@ -209,6 +264,9 @@ def main(argv: list[str] | None = None) -> int:
     except ProviderUnavailableError as exc:
         print(f"AI provider error: {exc}", file=sys.stderr)
         return 4
+    except AzureIngestError as exc:
+        print(f"Azure ingestion error: {exc}", file=sys.stderr)
+        return 5
     except BrokenPipeError:
         # Output was piped into a command that closed early (e.g. `| head`).
         sys.stderr.close()

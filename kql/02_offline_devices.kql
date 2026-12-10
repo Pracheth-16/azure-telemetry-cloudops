@@ -1,0 +1,8 @@
+// Detect devices silent for more than 180 seconds relative to the latest fleet heartbeat.
+let fleet_latest = toscalar(DeviceTelemetry_CL | where TimeGenerated > ago(24h) | summarize max(TimeGenerated));
+DeviceTelemetry_CL
+| where TimeGenerated > ago(24h)
+| summarize last_seen = max(TimeGenerated) by device_id, site, device_type
+| extend silent_seconds = datetime_diff('second', fleet_latest, last_seen)
+| where silent_seconds > 180
+| order by silent_seconds desc, site asc, device_id asc

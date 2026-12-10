@@ -1,0 +1,14 @@
+// Sustained overheating detection (Warning >= 70 C, Critical >= 80 C, >= 3 readings).
+DeviceTelemetry_CL
+| where TimeGenerated > ago(24h)
+| where temperature_c >= 70.0
+| summarize
+    breach_count = count(),
+    max_temp_c = max(temperature_c),
+    avg_temp_c = round(avg(temperature_c), 1),
+    first_seen = min(TimeGenerated),
+    last_seen = max(TimeGenerated)
+    by device_id, site, device_type
+| where breach_count >= 3
+| extend severity = iff(max_temp_c >= 80.0, "critical", "medium")
+| order by max_temp_c desc, breach_count desc
